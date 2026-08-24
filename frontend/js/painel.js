@@ -220,8 +220,10 @@ async function carregarMeusAgendamentos(){
         }
 
         agendamentos.forEach(ag => {
-            const cursoNome = ag.disponibilidades.cursos.nome;
-            const dataHora = new Date(ag.disponibilidades.data_hora).toLocaleString('pt-BR');
+            const cursoNome = ag.disponibilidades?.cursos?.nome || 'Serviço do SENAC';
+            const dataHora = ag.disponibilidades?.data_hora
+                ? new Date(ag.disponibilidades.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+                : 'Data a confirmar';
             let badge = '';
             let acoesHTML = '';
 
@@ -238,14 +240,16 @@ async function carregarMeusAgendamentos(){
 
             const card = `
                 <div class="col-12 col-md-6 col-xl-4">
-                    <div class="card shadow-sm border-0 bg-white">
-                        <div class="card-body p-3">
+                    <div class="card shadow-sm border-0 bg-white h-100">
+                        <div class="card-body p-3 d-flex flex-column">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span class="fw-bold text-dark">${cursoNome}</span>
                                 ${badge}
                             </div>
                             <div class="text-secondary small mb-2"><i class="bi bi-calendar"></i> ${dataHora}</div>
-                            ${acoesHTML}
+                            <div class="mt-auto">
+                                ${acoesHTML}
+                            </div>
                             <div id="msg-canc-${ag.id}" class="small text-center mt-1"></div>
                         </div>
                     </div>
@@ -320,9 +324,9 @@ if (formFeedback) {
                 msgDiv.innerHTML = `<span class="text-success">${data.mensagem}</span>`;
                 setTimeout(() => {
                     modalFeedback.hide();
-                    // Opcional: Aqui podíamos atualizar a UI para esconder o botão de avaliar,
-                    // mas por agora o backend já bloqueia duplicações de forma segura.
-                }, 2000);
+                    carregarMeusAgendamentos();
+                    carregarMeusFeedbacks();
+                }, 1500);
             } else {
                 msgDiv.innerHTML = `<span class="text-danger">${data.erro}</span>`;
             }
@@ -374,6 +378,26 @@ async function carregarMeusFeedbacks(){
         divFeedbacks.innerHTML = '<p class="text-danger">Erro ao carregar o histórico de avaliações.</p>';
     }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Decodifica o token para ver quem está logado
+    if(token) {
+        try {
+            const payloadToken = JSON.parse(atob(token.split('.')[1]));
+            const backofficeSpan = document.getElementById('navUserBackoffice');
+
+            if (backofficeSpan) {
+                if (payloadToken.perfil === 'admin' || payloadToken.perfil === 'coordenador') {
+                    backofficeSpan.innerHTML = `<a class="btn btn-sm btn-outline-warning fw-bold" href="admin.html">⬅️ Painel Admin</a>`;
+                } else if (payloadToken.perfil === 'profissional') {
+                    backofficeSpan.innerHTML = `<a class="btn btn-sm btn-outline-warning fw-bold" href="profissional.html">⬅️ Painel Docente</a>`;
+                }
+            }
+        } catch (e) {
+            console.error("Erro ao decodificar token:", e);
+        }
+    }
+});
 
 // Inicializa a página carregando tudo
 carregarMeusFeedbacks();

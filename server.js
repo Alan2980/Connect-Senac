@@ -46,5 +46,5 @@ app.use('/api/feedbacks', require('./backend/routes/feedbackRoutes'));
 // Iniciando o servidor
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
-    console.log(`Acesse: http://localhost:${PORT}/api/status`);
+    console.log(`Acesse: http://localhost:3000/index.html`);
 });

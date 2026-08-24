@@ -48,16 +48,20 @@ cron.schedule('* * * * *', async () => {
             const dataCurso = new Date(ag.disponibilidades.data_hora);
             const diferencaEmMinutos = Math.floor((dataCurso - agora) / (1000 * 60));
 
-            // Só envia se faltarem exatas 24h (1440 min) ou 3h (180 min)
-            if (diferencaEmMinutos === 1440 || diferencaEmMinutos === 180) {
-                // Outra trava de segurança para garantir que o curso e o usuário existem
-                const curso = ag.disponibilidades.cursos?.nome || 'Curso não identificado';
-                const cliente = ag.usuarios?.nome || 'Aluno';
-                const horaFormatada = dataCurso.toLocaleString('pt-BR', { timeStyle: 'short' });
+            // Envia se faltarem aproximadamente 24h (1439-1440 min) ou 3h (179-180 min)
+            const ehAviso24h = diferencaEmMinutos >= 1439 && diferencaEmMinutos <= 1440;
+            const ehAviso3h = diferencaEmMinutos >= 179 && diferencaEmMinutos <= 180;
 
-                console.log(`\n📧 [EMAIL ENVIADO] Para: ${ag.usuarios?.email || 'Sem e-mail'}`);
-                console.log(`Olá, ${cliente}! Lembramos que o seu agendamento para ${curso} é amanhã/hoje às ${horaFormatada}.`);
-                console.log(`Em caso de imprevistos, cancele na plataforma com 2 horas de antecedência.\n`);
+            if (ehAviso24h || ehAviso3h) {
+                // Trava de segurança para garantir que o curso e o usuário existem
+                const curso = ag.disponibilidades.cursos?.nome || 'Curso SENAC';
+                const cliente = ag.usuarios?.nome || 'Modelo';
+                const horaFormatada = dataCurso.toLocaleString('pt-BR', { timeStyle: 'short' });
+                const tipoAviso = ehAviso24h ? '24 HORAS' : '3 HORAS';
+
+                console.log(`\n📧 [LEMBRETE ${tipoAviso}] Para: ${ag.usuarios?.email || 'Sem e-mail'}`);
+                console.log(`Olá, ${cliente}! Lembramos que o seu agendamento para "${curso}" é ${ehAviso24h ? 'amanhã' : 'hoje'} às ${horaFormatada}.`);
+                console.log(`Em caso de imprevistos, cancele na plataforma com no mínimo 2 horas de antecedência.\n`);
             }
         });
 

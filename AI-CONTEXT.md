@@ -1,83 +1,100 @@
 
-```markdown
-# [CONTEXTO PARA I.A.] Documentação Técnica - Connect Senac MVP
+# [CONTEXTO TÉCNICO] Documentação Técnica - Connect Senac
 
-**Atenção I.A.:** Leia este documento inteiramente antes de sugerir qualquer código. Ele contém as regras de negócio, a arquitetura de software e as restrições de infraestrutura do sistema "Connect Senac". Ao final da leitura, atue como um Desenvolvedor Full-Stack Sênior pronto para evoluir este MVP.
+**Atenção:** Este documento contém as regras de negócio, a arquitetura de software, as rotas de API, o modelo de dados e as convenções do sistema **Connect Senac**.
+
+---
 
 ## 1. Visão Geral do Projeto
 * **Nome:** Connect Senac
-* **Status:** MVP V1.0 (Finalizado e em Produção)
-* **Objetivo:** Sistema de agendamento web responsivo para serviços de beleza (cursos práticos do SENAC), focado em reduzir o absenteísmo e automatizar a gestão de horários para a coordenação.
-* **Ambiente de Produção:** Render.com (Web Service único).
+* **Status:** Versão Final (MVP V2.0 - Pronto para Produção)
+* **Objetivo:** Sistema web responsivo para agendamento de modelos voluntários em cursos práticos de estética/beleza do SENAC, com foco em redução de absenteísmo, automatização da pauta dos docentes e métricas para coordenação.
+* **Hospedagem:** Render / Railway / Fly.io / VPS (Web Service Node.js).
 
-## 2. Stack Tecnológica Base
-* **Back-end:** Node.js (v20 LTS), Express.js.
-* **Front-end:** HTML5, CSS3, JavaScript (Vanilla - ES6+), Bootstrap 5 (via CDN). Sem frameworks de compilação (ex: sem React/Angular).
-* **Banco de Dados:** SQLite (Driver `sqlite3`).
-* **Segurança:** Autenticação Stateless com `jsonwebtoken` (JWT) e criptografia de senhas com `bcrypt`.
-* **Arquitetura:** Monolito unificado. O Front-end é servido estaticamente pelo próprio Node.js via `app.use(express.static(path.join(__dirname, 'frontend')));`.
+---
 
-## 3. Estrutura de Diretórios (Padrão MVC no Back-end)
+## 2. Stack Tecnológica
+* **Back-end:** Node.js (v20+ LTS), Express.js (v5), CORS, Dotenv, Node-Cron.
+* **Front-end:** HTML5, CSS3, JavaScript (Vanilla ES6+), Bootstrap 5 (via CDN).
+* **Banco de Dados:** PostgreSQL hospedado no **Supabase** (`@supabase/supabase-js`).
+* **Segurança:** Autenticação Stateless via JWT (`jsonwebtoken`), Criptografia de senhas com `bcrypt` (10 salt rounds) e verificação em tempo real de bloqueio (`is_bloqueado`).
+* **Arquitetura:** Monolito unificado. O Front-end é servido estaticamente pelo próprio Express via `app.use(express.static(path.join(__dirname, 'frontend')));`.
+
+---
+
+## 3. Estrutura de Diretórios
 ```text
 connect-senac/
 ├── backend/
 │   ├── config/
-│   │   ├── database.js (Conexão SQLite e Seeding de Serviços)
-│   │   └── database.sqlite (Arquivo DB gerado dinamicamente)
+│   │   └── database.js               # Conexão com o Supabase Client
 │   ├── controllers/
-│   │   ├── usuarioController.js (Login, Registo)
-│   │   └── agendamentoController.js (Criar, Cancelar, ListarMeus, ListarTodos)
+│   │   ├── adminController.js        # Usuários, moderação, colaboradores, pautas globais
+│   │   ├── agendamentoController.js  # Criar, listar, cancelar e override administrativo
+│   │   ├── cursoController.js        # CRUD de cursos e vitrine
+│   │   ├── dashboardController.js    # Métricas agregadas e taxas
+│   │   ├── disponibilidadeController.js # Grade de horários e vagas
+│   │   ├── feedbackController.js     # Avaliações (1-5 estrelas e depoimentos)
+│   │   ├── profissionalController.js # Pauta do professor e presença
+│   │   └── usuarioController.js      # Registro, login, esqueci/redefinir senha
+│   ├── cron/
+│   │   └── notificador.js            # Lembretes automáticos 24h e 3h antes
 │   ├── middlewares/
-│   │   └── authMiddleware.js (Verificação de JWT Bearer Token)
+│   │   ├── authMiddleware.js         # Validação de JWT e checagem de bloqueio
+│   │   └── rbacMiddleware.js         # Controle de acesso por perfil
 │   └── routes/
-│   │   ├── usuarioRoutes.js (/api/usuarios)
-│   │   └── agendamentoRoutes.js (/api/agendamentos)
+│       ├── adminRoutes.js            # /api/admin/*
+│       ├── agendamentoRoutes.js      # /api/agendamentos/*
+│       ├── cursoRoutes.js            # /api/cursos/*
+│       ├── dashboardRoutes.js        # /api/dashboard/*
+│       ├── disponibilidadeRoutes.js  # /api/disponibilidades/*
+│       ├── feedbackRoutes.js         # /api/feedbacks/*
+│       ├── profissionalRoutes.js     # /api/profissional/*
+│       └── usuarioRoutes.js          # /api/usuarios/*
 ├── frontend/
-│   ├── index.html (Login)
-│   ├── cadastro.html (Registo + LGPD)
-│   ├── painel.html (Área do Cliente)
-│   ├── admin.html (Visão da Coordenação)
+│   ├── admin.html                    # Painel da Coordenação / Administrador
+│   ├── cadastro.html                 # Registro com consentimento LGPD
+│   ├── esqueci-senha.html            # Solicitação de recuperação
+│   ├── index.html                    # Login com redirecionamento RBAC
+│   ├── painel.html                   # Área do Candidato (Vitrine e Meus Agendamentos)
+│   ├── profissional.html             # Área do Docente (Pauta e Presenças)
+│   ├── redefinir-senha.html          # Redefinição com token
 │   └── js/
-│       ├── auth.js
-│       ├── painel.js
-│       └── admin.js
-├── .env (PORT, JWT_SECRET)
-├── server.js (Ponto de entrada, Configuração Express e CORS)
-└── package.json
-
+│       ├── admin.js                  # Lógica do painel admin
+│       ├── auth.js                   # Autenticação e recuperação
+│       └── painel.js                 # Lógica da área do modelo
+├── .env                              # PORT, JWT_SECRET, SUPABASE_URL, SUPABASE_KEY
+├── package.json
+└── server.js                         # Ponto de entrada do servidor
 ```
 
-## 4. Regras de Negócio Ativas (CRÍTICO)
+---
 
-Qualquer nova implementação deve respeitar estas regras:
+## 4. Regras de Negócio e Segurança
 
-1. **LGPD no Cadastro:** O registo de utilizadores exige campos `BOOLEAN (0 ou 1)` no banco de dados para `consentimento_termos` (obrigatório) e `consentimento_imagem` (opcional).
-2. **Regra de Overbooking:** Não é permitido o cadastro de dois agendamentos no mesmo `data_hora` com status `Agendado`.
-3. **Restrição de Cancelamento:** O endpoint de cancelar (`PUT /api/agendamentos/:id/cancelar`) possui um bloqueio temporal. O cliente **não pode** cancelar com menos de **2 horas de antecedência** da hora agendada.
-4. **Lazy Update (Atualização Preguiçosa de Tempo):** O banco de dados não roda CRON Jobs. A verificação se um agendamento já expirou ocorre no `agendamentoController.js` (rota `GET /meus`). Antes de devolver a lista, o backend calcula o fuso horário local e executa um `UPDATE` mudando agendamentos passados de `Agendado` para `Concluido`.
+1. **RBAC (Role-Based Access Control):**
+   - `candidato`: Acesso à vitrine de cursos, agendamentos próprios e envio de feedback para serviços concluídos.
+   - `profissional`: Acesso às turmas que leciona, visualização de modelos inscritos, confirmação de presença (`concluido`) e cancelamento de faltas.
+   - `coordenador`: Acesso ao dashboard de métricas, pautas globais, gestão de cursos e visualização/exclusão restrita de candidatos.
+   - `admin`: Acesso irrestrito (bloquear usuários, trocar perfis, criar colaboradores e cancelamento administrativo forçado).
 
-## 5. Convenções de Código e Integração
+2. **LGPD no Cadastro:**
+   - `consentimento_termos` (obrigatório) e `consentimento_imagem` (opcional).
 
-1. **Rotas de API Dinâmicas (Front-end):** Os ficheiros no diretório `frontend/js/` configuram a `API_URL` dinamicamente. Exemplo obrigatório:
-`const API_URL = window.location.protocol === 'file:' ? 'http://localhost:3000/api' : \`${window.location.origin}/api`;`
-2. **Segurança em Requisições:** Todas as rotas protegidas exigem o cabeçalho `Authorization: Bearer <token_do_localStorage>`.
-3. **Manipulação do DOM:** Utilizar apenas `document.getElementById` e manipulação via `innerHTML` ou `document.createElement`.
+3. **Prevenção de Overbooking e Duplicidade:**
+   - Não é permitido agendar se `vagas_ocupadas >= vagas_totais`.
+   - Um usuário não pode se inscrever duas vezes no mesmo horário (`UNIQUE (usuario_id, disponibilidade_id)`).
 
-## 6. Restrições de Deploy (Render.com)
+4. **Regra de Cancelamento (2 Horas):**
+   - O candidato só pode cancelar com mais de 2 horas de antecedência do horário agendado.
+   - Cancelamentos (seja pelo candidato, professor ou admin) decrementam automaticamente `vagas_ocupadas` para liberar o espaço.
 
-* **Problema de GLIBC (SQLite):** Devido a incompatibilidades de bibliotecas C++ no ambiente Linux do Render, o `node_modules` e `package-lock.json` **NÃO** devem ser versionados.
-* **Build Command Obrigatório:** Qualquer instrução de CI/CD ou ajuste no `package.json` deve considerar que o comando de build no servidor é estritamente:
-`rm -rf node_modules package-lock.json && npm install && npm rebuild sqlite3 bcrypt --build-from-source`
-* **Persistência Efêmera:** Como o Render usa disco efêmero, o ficheiro `database.sqlite` é reiniciado a cada novo deploy. O `database.js` possui uma função de *Seeding* que repopula a tabela `servicos` se ela estiver vazia no *startup*.
+5. **Avaliações (Feedback):**
+   - Somente permitidas após o serviço ser marcado como `concluido`.
+   - Limite estrito de 1 avaliação por agendamento (`UNIQUE (agendamento_id)`).
 
-## 7. Diretrizes para a I.A. (Como você deve agir a partir de agora)
-
-Ao receber um pedido para adicionar uma nova funcionalidade (ex: "Adicionar recuperação de senha" ou "Criar tabela de horários bloqueados"):
-
-1. **Não reescreva tudo:** Altere apenas os ficheiros estritamente necessários para a nova funcionalidade.
-2. **Iteração Ágil:** Apresente o código do Back-end (Model/Database -> Controller -> Route) e aguarde aprovação antes de gerar o código do Front-end (HTML -> JS).
-3. **Explicação Didática:** O utilizador é um Instrutor Técnico. Sempre explique *o porquê* das suas escolhas arquiteturais (ex: por que usar `LEFT JOIN` ou qual o princípio SOLID aplicado) para que ele possa transmitir o conhecimento aos alunos.
-4. **Foco em Segurança:** Nunca introduza vulnerabilidades de SQL Injection. Continue utilizando parâmetros preparados `[?]` no SQLite.
+6. **Notificações em Segundo Plano (CRON):**
+   - O motor varre agendamentos confirmados e emite lembretes para 24h e 3h de antecedência.
 
 ---
 

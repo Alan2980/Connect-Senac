@@ -74,3 +74,46 @@ exports.concluirAgendamento = async (req, res) => {
         res.status(500).json({ erro: 'Erro interno ao processar a pauta de presença.' });
     }
 };
+
+// Cancelar a inscrição de um modelo (Falta/Desistência)
+exports.cancelarInscricao = async (req, res) => {
+    const { id } = req.params;
+    const profissional_id = req.usuario.id;
+
+    try {
+        const { data: agendamento, error: erroBusca } = await supabase
+            .from('agendamentos')
+            .select('id, status, disponibilidades(id, vagas_ocupadas, cursos(profissional_id))')
+            .eq('id', id)
+            .single();
+
+        if (erroBusca || !agendamento) return res.status(404).json({ erro: 'Agendamento não encontrado.' });
+        if (!agendamento.disponibilidades || !agendamento.disponibilidades.cursos || agendamento.disponibilidades.cursos.profissional_id !== profissional_id) {
+            return res.status(403).json({ erro: 'Não tem permissão para alterar a pauta de outro professor.' });
+        }
+        if (agendamento.status !== 'agendado') {
+            return res.status(400).json({ erro: 'Apenas agendamentos ativos podem ser cancelados.' });
+        }
+
+        // 1. Atualizar status para cancelado
+        const { error: erroUpdate } = await supabase
+            .from('agendamentos')
+            .update({ status: 'cancelado' })
+            .eq('id', id);
+
+        if (erroUpdate) throw erroUpdate;
+
+        // 2. Liberar a vaga na tabela de disponibilidades
+        if (agendamento.disponibilidades && agendamento.disponibilidades.vagas_ocupadas > 0) {
+            await supabase
+                .from('disponibilidades')
+                .update({ vagas_ocupadas: agendamento.disponibilidades.vagas_ocupadas - 1 })
+                .eq('id', agendamento.disponibilidades.id);
+        }
+
+        res.json({ mensagem: 'Inscrição cancelada. A vaga foi libertada no sistema.' });
+    } catch (error) {
+        console.error('Erro ao cancelar inscrição pelo docente:', error.message);
+        res.status(500).json({ erro: 'Erro ao cancelar a inscrição.' });
+    }
+};

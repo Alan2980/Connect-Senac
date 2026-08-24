@@ -122,18 +122,30 @@
                 // Lógica para mostrar o botão ou apenas o selo
                 let linhas = agendamentosAtivos
                   .map((ag) => {
-                    let acoesHTML = "";
-                    if (ag.status === "agendado") {
-                      acoesHTML = `<button class="btn btn-sm btn-outline-success fw-bold w-100" onclick="concluirServico('${ag.id}')">✅ Confirmar Presença</button>`;
-                    } else {
-                      acoesHTML = `<span class="badge w-100 py-2 ${ag.status === "concluido" ? "bg-success" : "bg-secondary"}">${ag.status.toUpperCase()}</span>`;
-                    }
+                    const msgProf = encodeURIComponent(
+                      `Olá ${ag.usuarios.nome}, tudo bem? Aqui é o(a) ${payloadToken.email.split("@")[0]} do Connect Senac. Estou entrando em contato para confirmar a sua presença na aula agendada para ${dataFormatada}. Por favor, confirme se estará presente. Obrigado!`,
+                    );
+let acoesHTML = '';
+if (ag.status === 'agendado') {
+    acoesHTML = `
+        <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-outline-success fw-bold w-100" onclick="concluirServico('${ag.id}')" title="Confirmar Presença">✅</button>
+            <button class="btn btn-sm btn-outline-danger fw-bold w-100" onclick="cancelarAluno('${ag.id}', '${ag.usuarios.nome}')" title="Cancelar / Falta">❌</button>
+        </div>
+    `;
+} else {
+    acoesHTML = `<span class="badge w-100 py-2 ${ag.status === 'concluido' ? 'bg-success' : 'bg-secondary'}">${ag.status.toUpperCase()}</span>`;
+}
 
                     return `
                                 <tr>
                                     <td class="align-middle">${ag.usuarios.nome}</td>
                                     <td class="align-middle">${ag.usuarios.email}</td>
-                                    <td class="align-middle"><a href="https://wa.me/55${ag.usuarios.telefone.replace(/\D/g, "")}" target="_blank" class="text-decoration-none text-success">📱 ${ag.usuarios.telefone}</a></td>
+                                   <td class="align-middle">
+                                    <a href="https://wa.me/55${ag.usuarios.telefone.replace(/\D/g, '')}?text=${msgProf}" target="_blank" class="btn btn-sm btn-outline-success border-0">
+                                   <i class="bi bi-whatsapp"></i> 📱 Falar no WhatsApp 
+                                   </a>
+                                   </td>
                                     <td class="align-middle" style="width: 150px;">${acoesHTML}</td>
                                 </tr>
                                 `;
@@ -205,6 +217,25 @@
           }
         } catch (error) {
           alert("Erro ao ligar ao servidor.");
+        }
+      }
+
+      // Função para o professor registrar falta / cancelar inscrição
+      async function cancelarAluno(agendamentoId, nome) {
+        if (!confirm(`Deseja remover ${nome} da pauta? A vaga será reaberta para outro modelo.`)) return;
+        try {
+          const response = await fetch(`${API_URL}/profissional/agendamentos/${agendamentoId}/cancelar`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (response.ok) {
+            carregarMinhasTurmas();
+          } else {
+            const data = await response.json();
+            alert(data.erro);
+          }
+        } catch (error) {
+          alert('Erro na conexão com o servidor.');
         }
       }
     </script>
